@@ -38,17 +38,56 @@ public class ExchangeOAuthEmailClient : IEmailClient
         return new EmailSendResult(true);
     }
 
-    protected virtual Message ConvertToMessage(EmailMessage emailMessage) => new()
+    protected virtual Message ConvertToMessage(EmailMessage emailMessage)
     {
-        Subject = emailMessage.Subject,
-        Body = new ItemBody
+        var message = new Message
         {
-            ContentType = emailMessage.EmailFormat == EmailFormatEnum.PlainText ? BodyType.Text : BodyType.Html,
-            Content = emailMessage.Body,
-        },
-        ToRecipients = [.. RecipientsEmailHelper.GetRecipients(emailMessage.Recipients)],
-        CcRecipients = [.. RecipientsEmailHelper.GetRecipients(emailMessage.CcRecipients)],
-        BccRecipients = [.. RecipientsEmailHelper.GetRecipients(emailMessage.BccRecipients)],
-        ReplyTo = [.. RecipientsEmailHelper.GetRecipients(emailMessage.ReplyTo)],
-    };
+            Subject = emailMessage.Subject,
+            Body = new ItemBody
+            {
+                ContentType = emailMessage.EmailFormat == EmailFormatEnum.PlainText ? BodyType.Text : BodyType.Html,
+                Content = emailMessage.Body,
+            },
+            ToRecipients = [.. RecipientsEmailHelper.GetRecipients(emailMessage.Recipients)],
+            CcRecipients = [.. RecipientsEmailHelper.GetRecipients(emailMessage.CcRecipients)],
+            BccRecipients = [.. RecipientsEmailHelper.GetRecipients(emailMessage.BccRecipients)],
+            ReplyTo = [.. RecipientsEmailHelper.GetRecipients(emailMessage.ReplyTo)],
+        };
+
+        if (emailMessage.Attachments.Count > 0)
+        {
+            message.Attachments = [.. emailMessage.Attachments.Select(ConvertToAttachment)];
+        }
+
+        return message;
+    }
+
+    protected virtual Attachment ConvertToAttachment(System.Net.Mail.Attachment attachment)
+    {
+        var contentStream = attachment.ContentStream;
+        if (contentStream.CanSeek)
+        {
+            contentStream.Position = 0;
+        }
+
+        using var content = new MemoryStream();
+        contentStream.CopyTo(content);
+
+        var fileAttachment = new FileAttachment
+        {
+            OdataType = "#microsoft.graph.fileAttachment",
+            Name = attachment.Name,
+            ContentType = attachment.ContentType.MediaType,
+            ContentBytes = content.ToArray(),
+            IsInline = attachment.ContentDisposition?.Inline ?? false,
+        };
+
+        // Only inline parts are referenced by cid; the ContentId getter invents a random id when none was set.
+        if (fileAttachment.IsInline == true)
+        {
+            fileAttachment.ContentId = attachment.ContentId;
+        }
+
+        return fileAttachment;
+    }
 }

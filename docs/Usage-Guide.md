@@ -8,51 +8,38 @@ The `ExchangeOAuthEmailClient` class is designed to be extended for custom scena
 
 ### Common Extension Scenarios
 
-The base `ExchangeOAuthEmailClient` class has limitations (e.g., no attachment support). You can extend it to add custom functionality:
+The base `ExchangeOAuthEmailClient` class can be extended to add custom functionality:
 
-- **Add attachment support** - Extend the message conversion to include file attachments
+- **Attachment handling** - Change how attachments are converted (see below)
 - **Custom headers** - Add tracking headers, priority levels, or custom metadata
 - **Reply-to customization** - Implement dynamic reply-to addresses based on content
 - **Logging and monitoring** - Add telemetry or logging around email operations
 - **Error handling** - Implement custom retry logic or error notification
 
-### Adding Attachment Support
+### Customizing Attachments
 
-Here's an example showing how to extend the email client to support attachments:
+`EmailMessage.Attachments` are converted to Graph file attachments by the `virtual` `ConvertToAttachment` method. Inline attachments (`ContentDisposition.Inline`) keep their `ContentId`, so `cid:` references in the HTML body keep working. Override `ConvertToAttachment` to change how a single attachment is mapped:
 
 ```csharp
-using CMS.EmailEngine;
+using Microsoft.Extensions.Options;
+using Microsoft.Graph;
 using Microsoft.Graph.Models;
 using XperienceCommunity.MicrosoftExchange.OAuthEmailClient;
 
 namespace YourProject.Email;
 
-public class ExchangeEmailClientWithAttachments : ExchangeOAuthEmailClient
+public class CustomAttachmentEmailClient : ExchangeOAuthEmailClient
 {
-    public ExchangeEmailClientWithAttachments(MicrosoftGraphClientFactory graphClientFactory)
-        : base(graphClientFactory)
+    public CustomAttachmentEmailClient(GraphServiceClient graphClient, IOptions<MicrosoftGraphApiSettings> options)
+        : base(graphClient, options)
     {
     }
 
-    protected override Message ConvertToMessage(EmailMessage emailMessage)
+    protected override Attachment ConvertToAttachment(System.Net.Mail.Attachment attachment)
     {
-        // Call base implementation to get standard message
-        var message = base.ConvertToMessage(emailMessage);
-
-        // Add attachments if present
-        if (emailMessage.Attachments?.Count > 0)
-        {
-            message.Attachments = new List<Attachment>();
-
-            foreach (var attachment in emailMessage.Attachments)
-            {
-                // ... process each attachment
-
-                message.Attachments.Add(fileAttachment);
-            }
-        }
-
-        return message;
+        var graphAttachment = base.ConvertToAttachment(attachment);
+        graphAttachment.Name = $"Report - {graphAttachment.Name}";
+        return graphAttachment;
     }
 }
 ```
