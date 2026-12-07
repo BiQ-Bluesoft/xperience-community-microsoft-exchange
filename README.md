@@ -41,13 +41,13 @@ dotnet add package XperienceCommunity.MicrosoftExchange
        "TenantId": "<GUID>",
        "ClientId": "<GUID>",
        "ClientSecret": "<secret>",
-       "Sender": "no-reply@domain.com"
+       "EmailFrom": "no-reply@domain.com"
      }
    }
    ```
 3. Register services in `Program.cs`:
    ```csharp
-   builder.Services.AddMicrosoftExchangeEmailSender();
+   builder.Services.AddMicrosoftExchangeEmailSender(builder.Configuration);
    ```
 
 ## Full Instructions
