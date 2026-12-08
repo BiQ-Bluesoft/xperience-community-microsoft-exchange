@@ -8,7 +8,7 @@ A Xperience by Kentico integration for sending emails via Microsoft 365 / Exchan
 
 ### Limitations
 
-- Attachment sending not implemented. Ready to extend.
+- Attachments are sent inline in the Graph `sendMail` request, which Microsoft Graph limits to about 3 MB of attachments per message. Larger files need an upload session, which is not implemented.
 
 ## Requirements
 
